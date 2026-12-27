@@ -112,6 +112,7 @@ class Customer(models.Model):
     city = models.CharField(max_length=100, blank=True, null=True, verbose_name='Cidade')
     state = models.CharField(max_length=2, blank=True, null=True, verbose_name='Estado')
     notes = models.TextField(blank=True, null=True, verbose_name='Observações')
+    layout = models.FileField(upload_to='customer_layouts/', blank=True, null=True, verbose_name='Layout')
     active = models.BooleanField(default=True, verbose_name='Ativo')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
 

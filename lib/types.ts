@@ -40,6 +40,9 @@ export interface Customer {
   city: string | null
   state: string | null
   notes: string | null
+  layout?: string | null
+  layout_url?: string | null
+  layout_name?: string | null
   active: boolean
   created_at: string
 }

@@ -96,6 +96,31 @@ class CustomerViewSet(viewsets.ModelViewSet):
         
         return queryset
 
+    @action(detail=True, methods=['get'])
+    def download_layout(self, request, pk=None):
+        import os
+        from django.http import FileResponse
+        customer = self.get_object()
+        if not customer.layout:
+            return Response(
+                {'detail': 'Este cliente não possui layout cadastrado.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        try:
+            file_handle = customer.layout.open('rb')
+            filename = os.path.basename(customer.layout.name)
+            return FileResponse(file_handle, as_attachment=True, filename=filename)
+        except FileNotFoundError:
+            return Response(
+                {'detail': 'Arquivo de layout não encontrado no servidor.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'detail': f'Erro ao baixar layout: {str(e)}'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
 
 class SupplierViewSet(viewsets.ModelViewSet):
     queryset = Supplier.objects.all()
@@ -489,9 +514,22 @@ def dashboard_view(request):
             sale__sale_date__year=year
         ).aggregate(total=Sum('total_price'))['total'] or 0
 
+        # Filtros de período opcionais para os gráficos de despesas (YYYY-MM-DD)
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        variable_qs = Expense.objects.filter(expense_type='VARIAVEL', active=True)
+        fixed_qs = Expense.objects.filter(expense_type='FIXO', active=True)
+        if start_date:
+            variable_qs = variable_qs.filter(date__gte=start_date)
+            fixed_qs = fixed_qs.filter(date__gte=start_date)
+        if end_date:
+            variable_qs = variable_qs.filter(date__lte=end_date)
+            fixed_qs = fixed_qs.filter(date__lte=end_date)
+
         # Despesas variáveis agrupadas por categoria (para gráfico no dashboard)
-        raw_chart = list(
-            Expense.objects.filter(expense_type='VARIAVEL', active=True)
+        raw_variable_chart = list(
+            variable_qs
             .values('category__name')
             .annotate(total=Sum('amount'))
             .order_by('-total')
@@ -501,7 +539,22 @@ def dashboard_view(request):
                 'categoria': item['category__name'] or 'Sem Categoria',
                 'total': float(item['total']),
             }
-            for item in raw_chart
+            for item in raw_variable_chart
+        ]
+
+        # Despesas fixas agrupadas por categoria (para gráfico no dashboard)
+        raw_fixed_chart = list(
+            fixed_qs
+            .values('category__name')
+            .annotate(total=Sum('amount'))
+            .order_by('-total')
+        )
+        fixed_expenses_by_category = [
+            {
+                'categoria': item['category__name'] or 'Sem Categoria',
+                'total': float(item['total']),
+            }
+            for item in raw_fixed_chart
         ]
 
         data = {
@@ -520,6 +573,7 @@ def dashboard_view(request):
             'selectedMonth': month,
             'selectedYear': year,
             'expensesByCategory': expenses_by_category,
+            'fixedExpensesByCategory': fixed_expenses_by_category,
         }
         
         return Response(data)

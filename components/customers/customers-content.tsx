@@ -59,6 +59,17 @@ export function CustomersContent({ initialCustomers }: CustomersContentProps) {
     }
   }
 
+  const handleDownloadLayout = async (target?: Customer) => {
+    const cust = target || selectedCustomer
+    if (!cust || !cust.layout) return
+    try {
+      await customersApi.downloadLayout(cust.id, cust.layout_name || undefined)
+    } catch (error) {
+      console.error("Erro ao baixar layout:", error)
+      alert("Erro ao baixar layout do cliente")
+    }
+  }
+
   const handleSave = async () => {
     await refreshCustomers()
     setShowForm(false)
@@ -81,6 +92,12 @@ export function CustomersContent({ initialCustomers }: CustomersContentProps) {
             { label: "Novo", icon: "➕", onClick: handleNew },
             { label: "Editar", icon: "✏️", onClick: handleEdit, disabled: !selectedCustomer },
             { label: "Excluir", icon: "🗑️", onClick: handleDelete, disabled: !selectedCustomer },
+            {
+              label: "Baixar Layout",
+              icon: "📥",
+              onClick: () => handleDownloadLayout(),
+              disabled: !selectedCustomer || !selectedCustomer.layout,
+            },
             { label: "Atualizar", icon: "🔄", onClick: refreshCustomers },
           ]}
         />
@@ -130,6 +147,23 @@ export function CustomersContent({ initialCustomers }: CustomersContentProps) {
               header: "UF", 
               width: "40px",
               render: (item) => item.state || "-",
+            },
+            {
+              key: "layout",
+              header: "Layout",
+              width: "60px",
+              align: "center",
+              render: (item) =>
+                item.layout ? (
+                  <span
+                    className="text-[#008000] font-bold"
+                    title={item.layout_name || "Layout cadastrado"}
+                  >
+                    ✓
+                  </span>
+                ) : (
+                  "-"
+                ),
             },
             {
               key: "active",

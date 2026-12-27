@@ -28,6 +28,7 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
     notes: customer?.notes || "",
     active: customer?.active ?? true,
   })
+  const [layoutFile, setLayoutFile] = useState<File | null>(null)
   const [loadingCep, setLoadingCep] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -60,10 +61,21 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
     setSaving(true)
 
     try {
+      const submitData = new FormData()
+      Object.entries(formData).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          submitData.append(key, typeof value === "boolean" ? (value ? "true" : "false") : value.toString())
+        }
+      })
+
+      if (layoutFile) {
+        submitData.append("layout", layoutFile)
+      }
+
       if (customer) {
-        await customersApi.update(customer.id, formData)
+        await customersApi.update(customer.id, submitData)
       } else {
-        await customersApi.create(formData)
+        await customersApi.create(submitData)
       }
       onSave()
     } catch (error: any) {
@@ -118,6 +130,38 @@ export function CustomerForm({ customer, onSave, onCancel }: CustomerFormProps) 
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 />
+              </FormField>
+              <FormField label="Layout (PDF/Imagem):" inline>
+                <div className="space-y-1 w-full">
+                  <input
+                    type="file"
+                    accept=".pdf,image/jpeg,image/jpg,image/png,image/webp"
+                    className="erp-input w-full text-[11px]"
+                    onChange={(e) => setLayoutFile(e.target.files?.[0] || null)}
+                  />
+                  {layoutFile && (
+                    <div className="text-[10px] text-[#008000]">
+                      Selecionado: {layoutFile.name}
+                    </div>
+                  )}
+                  {!layoutFile && customer?.layout && (
+                    <div className="flex items-center gap-2 text-[10px] text-gray-700">
+                      <span>Atual: {customer.layout_name || "layout"}</span>
+                      <button
+                        type="button"
+                        className="erp-button text-[10px] px-1 py-0"
+                        onClick={() =>
+                          customersApi.downloadLayout(
+                            customer.id,
+                            customer.layout_name || undefined,
+                          )
+                        }
+                      >
+                        📥 Baixar
+                      </button>
+                    </div>
+                  )}
+                </div>
               </FormField>
             </div>
           </FieldGroup>

@@ -94,10 +94,57 @@ USE_TZ = False
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# Storage em nuvem (Supabase Storage via protocolo S3)
+# Se todas as variáveis abaixo estiverem preenchidas no .env, os uploads
+# (ex.: layouts de clientes, logo da empresa) vão direto para o Supabase Storage.
+# Caso contrário, usa armazenamento local em MEDIA_ROOT.
+SUPABASE_S3_ENDPOINT_URL = config('SUPABASE_S3_ENDPOINT_URL', default='')
+SUPABASE_S3_ACCESS_KEY_ID = config('SUPABASE_S3_ACCESS_KEY_ID', default='')
+SUPABASE_S3_SECRET_ACCESS_KEY = config('SUPABASE_S3_SECRET_ACCESS_KEY', default='')
+SUPABASE_S3_BUCKET_NAME = config('SUPABASE_S3_BUCKET_NAME', default='')
+SUPABASE_S3_REGION_NAME = config('SUPABASE_S3_REGION_NAME', default='us-east-1')
+
+USE_S3_STORAGE = all([
+    SUPABASE_S3_ENDPOINT_URL,
+    SUPABASE_S3_ACCESS_KEY_ID,
+    SUPABASE_S3_SECRET_ACCESS_KEY,
+    SUPABASE_S3_BUCKET_NAME,
+])
+
+if USE_S3_STORAGE:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': {
+                'endpoint_url': SUPABASE_S3_ENDPOINT_URL,
+                'access_key': SUPABASE_S3_ACCESS_KEY_ID,
+                'secret_key': SUPABASE_S3_SECRET_ACCESS_KEY,
+                'bucket_name': SUPABASE_S3_BUCKET_NAME,
+                'region_name': SUPABASE_S3_REGION_NAME,
+                'addressing_style': 'path',
+                'signature_version': 's3v4',
+                'default_acl': None,
+                'file_overwrite': False,
+                'querystring_auth': True,
+            },
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
+else:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
 
 # Configurar Whitenoise para servir arquivos de mídia também
 WHITENOISE_AUTOREFRESH = True

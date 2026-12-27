@@ -17,13 +17,21 @@ interface DashboardData {
   selectedMonth: number
   selectedYear: number
   expensesByCategory: { categoria: string; total: number }[]
+  fixedExpensesByCategory: { categoria: string; total: number }[]
 }
 
 export const dashboardApi = {
-  getData: async (month?: number, year?: number): Promise<DashboardData> => {
+  getData: async (
+    month?: number,
+    year?: number,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<DashboardData> => {
     const params = new URLSearchParams()
     if (month) params.append('month', month.toString())
     if (year) params.append('year', year.toString())
+    if (startDate) params.append('start_date', startDate)
+    if (endDate) params.append('end_date', endDate)
     
     const url = params.toString() ? `/dashboard/?${params.toString()}` : "/dashboard/"
     const response = await apiClient.get<DashboardData>(url)

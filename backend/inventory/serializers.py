@@ -29,13 +29,31 @@ class ProductSerializer(serializers.ModelSerializer):
 
 
 class CustomerSerializer(serializers.ModelSerializer):
+    layout_url = serializers.SerializerMethodField()
+    layout_name = serializers.SerializerMethodField()
+
     class Meta:
         model = Customer
         fields = [
             'id', 'code', 'name', 'document', 'email', 'phone',
-            'zipcode', 'address', 'neighborhood', 'city', 'state', 'notes', 'active', 'created_at'
+            'zipcode', 'address', 'neighborhood', 'city', 'state', 'notes',
+            'layout', 'layout_url', 'layout_name', 'active', 'created_at'
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'layout_url', 'layout_name', 'created_at']
+
+    def get_layout_url(self, obj):
+        if obj.layout:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.layout.url)
+            return obj.layout.url
+        return None
+
+    def get_layout_name(self, obj):
+        if obj.layout:
+            import os
+            return os.path.basename(obj.layout.name)
+        return None
 
     def validate_document(self, value):
         if not value:
