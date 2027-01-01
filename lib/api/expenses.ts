@@ -13,8 +13,8 @@ export const expensesApi = {
     return response.data
   },
 
-  async create(data: Partial<Expense>) {
-    const response = await apiClient.post<Expense>("/expenses/", data)
+  async create(data: Partial<Expense> & { installments?: number }) {
+    const response = await apiClient.post<Expense | Expense[]>("/expenses/", data)
     return response.data
   },
 
@@ -23,7 +23,8 @@ export const expensesApi = {
     return response.data
   },
 
-  async delete(id: number) {
-    await apiClient.delete(`/expenses/${id}/`)
+  async delete(id: number, deleteGroup = false) {
+    const query = deleteGroup ? "?delete_group=true" : ""
+    await apiClient.delete(`/expenses/${id}/${query}`)
   },
 }

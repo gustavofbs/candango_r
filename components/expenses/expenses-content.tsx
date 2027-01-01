@@ -48,16 +48,24 @@ export function ExpensesContent() {
   }
 
   const handleDelete = async () => {
-    if (selectedExpense && confirm("Deseja realmente excluir esta despesa?")) {
-      try {
-        await expensesApi.delete(selectedExpense.id)
-        await refreshExpenses()
-        setSelectedExpense(null)
-        setSelectedIndex(undefined)
-      } catch (error) {
-        console.error("Erro ao excluir despesa:", error)
-        alert("Erro ao excluir despesa")
-      }
+    if (!selectedExpense) return
+    if (!confirm("Deseja realmente excluir esta despesa?")) return
+
+    let deleteGroup = false
+    if (selectedExpense.installment_group) {
+      deleteGroup = confirm(
+        `Esta despesa faz parte de um parcelamento (${selectedExpense.installment_number}/${selectedExpense.total_installments}).\n\nClique em OK para excluir TODAS as parcelas ou em Cancelar para excluir apenas esta parcela.`
+      )
+    }
+
+    try {
+      await expensesApi.delete(selectedExpense.id, deleteGroup)
+      await refreshExpenses()
+      setSelectedExpense(null)
+      setSelectedIndex(undefined)
+    } catch (error) {
+      console.error("Erro ao excluir despesa:", error)
+      alert("Erro ao excluir despesa")
     }
   }
 
@@ -118,6 +126,16 @@ export function ExpensesContent() {
         <DataGrid
           columns={[
             { key: "name", header: "Nome da Despesa" },
+            {
+              key: "installment_number",
+              header: "Parcela",
+              width: "80px",
+              align: "center",
+              render: (item) =>
+                item.installment_number && item.total_installments
+                  ? `${item.installment_number}/${item.total_installments}`
+                  : "-",
+            },
             {
               key: "amount",
               header: "Valor",

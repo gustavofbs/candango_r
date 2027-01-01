@@ -26,6 +26,10 @@ export function ExpensesReport() {
   const [selectedTypes, setSelectedTypes] = useState<Set<string>>(new Set())
 
   useEffect(() => {
+    setSelectedItems(new Set())
+  }, [startDate, endDate, selectedTypes])
+
+  useEffect(() => {
     loadData()
   }, [])
 
@@ -121,6 +125,7 @@ export function ExpensesReport() {
     const excelData = rows.map(row => ({
       "Data": (() => { const [y, m, d] = row.date.split('-'); return `${d}/${m}/${y}` })(),
       "Nome da Despesa": row.name,
+      "Parcela": row.installment_number && row.total_installments ? `${row.installment_number}/${row.total_installments}` : '-',
       "Categoria": row.category_name || '-',
       "Tipo": row.expense_type === 'FIXO' ? 'Fixo' : 'Variável',
       "Valor (R$)": Number(row.amount),
@@ -151,6 +156,8 @@ export function ExpensesReport() {
     const pdfFooterRow: Record<string, string> = {
       "Data": "TOTAIS",
       "Nome da Despesa": "",
+      "Parcela": "",
+      "Categoria": "",
       "Tipo": "",
       "Valor": `R$ ${pdfTotals.total.toFixed(2)}`,
       "Status": "",
@@ -159,6 +166,7 @@ export function ExpensesReport() {
     const pdfData = selectedData.map(row => ({
       "Data": (() => { const [y, m, d] = row.date.split('-'); return `${d}/${m}/${y}` })(),
       "Nome da Despesa": row.name,
+      "Parcela": row.installment_number && row.total_installments ? `${row.installment_number}/${row.total_installments}` : '-',
       "Categoria": row.category_name || '-',
       "Tipo": row.expense_type === 'FIXO' ? 'Fixo' : 'Variável',
       "Valor": `R$ ${Number(row.amount).toFixed(2)}`,
@@ -183,7 +191,8 @@ export function ExpensesReport() {
       columns: [
         { text: "Data", width: 60 },
         { text: "Nome da Despesa", width: "*" },
-        { text: "Categoria", width: 90 },
+        { text: "Parcela", width: 45, alignment: "center" },
+        { text: "Categoria", width: 85 },
         { text: "Tipo", width: 70, alignment: "center" },
         { text: "Valor", width: 80, alignment: "right" },
         { text: "Status", width: 60, alignment: "center" },
@@ -280,6 +289,16 @@ export function ExpensesReport() {
             },
           },
           { key: "name", header: "Nome da Despesa" },
+          {
+            key: "installment_number",
+            header: "Parcela",
+            width: "75px",
+            align: "center",
+            render: (item) =>
+              item.installment_number && item.total_installments
+                ? `${item.installment_number}/${item.total_installments}`
+                : "-",
+          },
           { key: "category_name", header: "Categoria", width: "100px", render: (item) => item.category_name || '-' },
           {
             key: "expense_type",

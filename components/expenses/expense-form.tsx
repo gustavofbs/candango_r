@@ -24,12 +24,27 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
     notes: expense?.notes || "",
     active: expense?.active ?? true,
   })
+  const [isInstallment, setIsInstallment] = useState(false)
+  const [installments, setInstallments] = useState(2)
   const [saving, setSaving] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
 
   useEffect(() => {
     categoriesApi.getAll().then(setCategories).catch(() => {})
   }, [])
+
+  const installmentPreview = (() => {
+    if (expense || !isInstallment || installments < 2 || !formData.date) return null
+    const [year, month] = formData.date.split('-').map(Number)
+    if (!year || !month) return null
+    const endMonthIndex = (month - 1) + (installments - 1)
+    const endYear = year + Math.floor(endMonthIndex / 12)
+    const endMonth = (endMonthIndex % 12) + 1
+    const startLabel = `${String(month).padStart(2, '0')}/${year}`
+    const endLabel = `${String(endMonth).padStart(2, '0')}/${endYear}`
+    const total = Number(formData.amount) * installments
+    return { startLabel, endLabel, total }
+  })()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -39,7 +54,10 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
       if (expense) {
         await expensesApi.update(expense.id, formData)
       } else {
-        await expensesApi.create(formData)
+        await expensesApi.create({
+          ...formData,
+          installments: isInstallment ? installments : 1,
+        })
       }
       onSave()
     } catch (error: any) {
@@ -66,7 +84,7 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
                   required
                 />
               </FormField>
-              <FormField label="Valor:" inline>
+              <FormField label={isInstallment && !expense ? "Valor da Parcela:" : "Valor:"} inline>
                 <input
                   type="text"
                   className="erp-input w-40"
@@ -103,7 +121,7 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
                   ))}
                 </select>
               </FormField>
-              <FormField label="Data:" inline>
+              <FormField label={isInstallment && !expense ? "Data 1ª Parcela:" : "Data:"} inline>
                 <input
                   type="date"
                   className="erp-input w-40"
@@ -112,6 +130,44 @@ export function ExpenseForm({ expense, onSave, onCancel }: ExpenseFormProps) {
                   required
                 />
               </FormField>
+              {!expense && (
+                <>
+                  <FormField label="Parcelada?:" inline>
+                    <input
+                      type="checkbox"
+                      checked={isInstallment}
+                      onChange={(e) => setIsInstallment(e.target.checked)}
+                    />
+                  </FormField>
+                  {isInstallment && (
+                    <FormField label="Nº de Parcelas:" inline>
+                      <input
+                        type="number"
+                        min={2}
+                        max={120}
+                        className="erp-input w-24"
+                        value={installments}
+                        onChange={(e) => setInstallments(Math.max(2, Math.min(120, Number(e.target.value) || 2)))}
+                        required
+                      />
+                    </FormField>
+                  )}
+                  {installmentPreview && (
+                    <div className="erp-inset p-2 text-[11px] bg-[#f4f7fb]">
+                      Serão registradas <strong>{installments} parcelas mensais</strong> de{" "}
+                      <strong>R$ {Number(formData.amount).toFixed(2).replace('.', ',')}</strong>{" "}
+                      (Total: <strong>R$ {installmentPreview.total.toFixed(2).replace('.', ',')}</strong>), de{" "}
+                      <strong>{installmentPreview.startLabel}</strong> até{" "}
+                      <strong>{installmentPreview.endLabel}</strong>.
+                    </div>
+                  )}
+                </>
+              )}
+              {expense?.installment_number && expense?.total_installments && (
+                <div className="erp-inset p-2 text-[11px]">
+                  Parcelamento: <strong>Parcela {expense.installment_number}/{expense.total_installments}</strong>
+                </div>
+              )}
             </div>
           </FieldGroup>
 

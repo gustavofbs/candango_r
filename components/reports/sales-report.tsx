@@ -44,6 +44,11 @@ export function SalesReport() {
   })
   const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set())
   const [selectedStatuses, setSelectedStatuses] = useState<Set<string>>(new Set())
+  const [searchQuery, setSearchQuery] = useState("")
+
+  useEffect(() => {
+    setSelectedItems(new Set())
+  }, [startDate, endDate, selectedStatuses, searchQuery])
 
   useEffect(() => {
     loadData()
@@ -87,6 +92,7 @@ export function SalesReport() {
   }
 
   const filteredSales = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
     return sales.filter(sale => {
       const saleDate = new Date(sale.sale_date)
       const start = new Date(startDate)
@@ -94,9 +100,19 @@ export function SalesReport() {
       end.setHours(23, 59, 59, 999)
       const matchesDate = saleDate >= start && saleDate <= end
       const matchesStatus = selectedStatuses.size === 0 || selectedStatuses.has(sale.status)
-      return matchesDate && matchesStatus
+      const customerCode = (sale.customer_code || "").toLowerCase()
+      const customerId = sale.customer != null ? String(sale.customer) : ""
+      const customerName = (sale.customer_name || "").toLowerCase()
+      const saleNumber = (sale.sale_number || "").toLowerCase()
+      const matchesSearch =
+        !query ||
+        customerCode.includes(query) ||
+        customerId === query ||
+        customerName.includes(query) ||
+        saleNumber.includes(query)
+      return matchesDate && matchesStatus && matchesSearch
     })
-  }, [sales, startDate, endDate, selectedStatuses])
+  }, [sales, startDate, endDate, selectedStatuses, searchQuery])
 
   const expandedData = useMemo(() => {
     const rows: any[] = []
@@ -109,6 +125,7 @@ export function SalesReport() {
             sale_number: sale.sale_number,
             sale_date: sale.sale_date,
             customer_name: sale.customer_name || "Cliente não informado",
+            customer_code: sale.customer_code || (sale.customer != null ? String(sale.customer) : "-"),
             customer_state: sale.customer_state || "",
             product_name: item.product_name || "",
             quantity: item.quantity,
@@ -167,6 +184,7 @@ export function SalesReport() {
       "Data": (() => { const [y, m, d] = row.sale_date.split('-'); return `${d}/${m}/${y}` })(),
       "UF": row.customer_state || '',
       "Cliente": row.customer_name,
+      "ID do Cliente": row.customer_code || '-',
       "Produto": row.product_name,
       "Quantidade": Number(row.quantity),
       "Valor Unitário (R$)": Number(row.unit_price),
@@ -207,6 +225,7 @@ export function SalesReport() {
       "Data": "",
       "UF": "",
       "Cliente": "",
+      "ID do Cliente": "",
       "Produto": "",
       "Qtd": pdfTotals.qty.toFixed(0),
       "Valor Uni.": `R$ ${(pdfTotals.unit_price / n).toFixed(2)}`,
@@ -222,6 +241,7 @@ export function SalesReport() {
       "Data": (() => { const [y, m, d] = row.sale_date.split('-'); return `${d}/${m}/${y}` })(),
       "UF": row.customer_state,
       "Cliente": row.customer_name,
+      "ID do Cliente": row.customer_code || '-',
       "Produto": row.product_name,
       "Qtd": row.quantity.toString(),
       "Valor Uni.": `R$ ${Number(row.unit_price).toFixed(2)}`,
@@ -252,6 +272,7 @@ export function SalesReport() {
         { text: "Data", width: 50 },
         { text: "UF", width: 25 },
         { text: "Cliente", width: "*" },
+        { text: "ID do Cliente", width: 55, alignment: "center" },
         { text: "Produto", width: 80 },
         { text: "Qtd", width: 35, alignment: "right" },
         { text: "Valor Uni.", width: 55, alignment: "right" },
@@ -295,6 +316,25 @@ export function SalesReport() {
         <button className="erp-button ml-auto" onClick={handleGeneratePDF}>
           📄 Gerar PDF
         </button>
+      </div>
+
+      <div className="flex gap-2 items-center mb-2">
+        <label className="text-[11px]">Buscar:</label>
+        <input
+          type="text"
+          className="erp-input w-72"
+          placeholder="Pesquisar por ID do Cliente, Cliente ou Venda..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        {searchQuery && (
+          <button
+            className="erp-button !min-w-0 !px-2 !py-1 !text-[10px]"
+            onClick={() => setSearchQuery("")}
+          >
+            ✕ Limpar
+          </button>
+        )}
       </div>
 
       <div className="flex gap-2 items-center flex-wrap mb-2">
@@ -356,6 +396,7 @@ export function SalesReport() {
           },
           { key: "customer_state", header: "UF", width: "45px", align: "center" },
           { key: "customer_name", header: "Cliente", width: "140px" },
+          { key: "customer_code", header: "ID do Cliente", width: "90px", align: "center" },
           { key: "product_name", header: "Produto", width: "140px" },
           {
             key: "quantity",

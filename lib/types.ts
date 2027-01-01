@@ -74,6 +74,9 @@ export interface Expense {
   category_name: string | null
   date: string
   notes: string | null
+  installment_group?: string | null
+  installment_number?: number | null
+  total_installments?: number | null
   active: boolean
   created_at: string
   updated_at: string
@@ -128,6 +131,7 @@ export interface Sale {
   sale_number: string
   sale_type: string
   customer: number | null
+  customer_code?: string | null
   customer_name?: string | null
   customer_state?: string | null
   sale_date: string

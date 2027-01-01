@@ -162,6 +162,74 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         
         return queryset
 
+    @staticmethod
+    def _add_months(base_date, months):
+        import calendar
+        from datetime import date as date_cls
+        month_index = base_date.month - 1 + months
+        year = base_date.year + month_index // 12
+        month = month_index % 12 + 1
+        day = min(base_date.day, calendar.monthrange(year, month)[1])
+        return date_cls(year, month, day)
+
+    def create(self, request, *args, **kwargs):
+        import uuid
+        from django.db import transaction
+
+        raw_installments = request.data.get('installments', 1)
+        try:
+            installments = int(raw_installments) if raw_installments not in (None, '') else 1
+        except (TypeError, ValueError):
+            return Response(
+                {'installments': ['Informe um número inteiro válido de parcelas.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if installments < 1 or installments > 120:
+            return Response(
+                {'installments': ['O número de parcelas deve estar entre 1 e 120.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if installments == 1:
+            return super().create(request, *args, **kwargs)
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+
+        group_id = uuid.uuid4()
+        base_name = validated['name']
+        base_date = validated['date']
+        created_expenses = []
+
+        with transaction.atomic():
+            for idx in range(1, installments + 1):
+                exp = Expense.objects.create(
+                    category=validated.get('category'),
+                    name=f'{base_name} ({idx}/{installments})',
+                    amount=validated['amount'],
+                    expense_type=validated['expense_type'],
+                    date=self._add_months(base_date, idx - 1),
+                    notes=validated.get('notes'),
+                    active=validated.get('active', True),
+                    installment_group=group_id,
+                    installment_number=idx,
+                    total_installments=installments,
+                )
+                created_expenses.append(exp)
+
+        out_serializer = self.get_serializer(created_expenses, many=True)
+        return Response(out_serializer.data, status=status.HTTP_201_CREATED)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        delete_group = request.query_params.get('delete_group', 'false').lower() == 'true'
+        if delete_group and instance.installment_group:
+            Expense.objects.filter(installment_group=instance.installment_group).delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return super().destroy(request, *args, **kwargs)
+
 
 class ProductionCostViewSet(viewsets.ModelViewSet):
     queryset = ProductionCost.objects.select_related('product', 'customer', 'locked_by_sale').all()

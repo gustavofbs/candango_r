@@ -99,9 +99,10 @@ class ExpenseSerializer(serializers.ModelSerializer):
         model = Expense
         fields = [
             'id', 'name', 'amount', 'expense_type', 'category', 'category_name',
-            'date', 'notes', 'active', 'created_at', 'updated_at'
+            'date', 'notes', 'installment_group', 'installment_number', 'total_installments',
+            'active', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'installment_group', 'installment_number', 'total_installments', 'created_at', 'updated_at']
 
 
 class ProductionCostSerializer(serializers.ModelSerializer):
@@ -139,13 +140,14 @@ class SaleItemSerializer(serializers.ModelSerializer):
 
 class SaleSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True, allow_null=True)
+    customer_code = serializers.CharField(source='customer.code', read_only=True, allow_null=True)
     customer_state = serializers.CharField(source='customer.state', read_only=True, allow_null=True)
     items = SaleItemSerializer(many=True, read_only=True)
     
     class Meta:
         model = Sale
         fields = [
-            'id', 'sale_number', 'sale_type', 'customer', 'customer_name', 'customer_state', 'sale_date',
+            'id', 'sale_number', 'sale_type', 'customer', 'customer_code', 'customer_name', 'customer_state', 'sale_date',
             'total_amount', 'discount', 'final_amount', 'payment_method', 'nf', 'tax_percentage',
             'status', 'notes', 'created_at', 'items'
         ]
